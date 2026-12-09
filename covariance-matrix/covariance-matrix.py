@@ -9,5 +9,5 @@ def covariance_matrix(X: list) -> np.ndarray:
     N = len(X)
     mu = np.mean(X, axis=0)
 
-    cov = (1/ (N-1)) * ((X - mu).T @ (X - mu))
+    cov = (1 / (N-1)) * ((X - mu).T @ (X - mu))
     return cov
