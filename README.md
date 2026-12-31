@@ -22,6 +22,7 @@ Verified machine learning implementations completed on [TensorTonic](https://www
 | Problem | Description |
 |---|---|
 | [Estimate a Scalar Derivative](https://www.tensortonic.com/problems/autograd-l01-finite-difference-derivative?utm_source=github&utm_medium=community&utm_campaign=solutions) | Estimate a scalar polynomial derivative with a forward finite difference using coefficients ordered by ascending power. |
+| [Measure Scalar Expression Partials](https://www.tensortonic.com/problems/autograd-l01-scalar-expression-partials?utm_source=github&utm_medium=community&utm_campaign=solutions) | Estimate the three partial derivatives of a scalar expression by perturbing one input at a time. |
 | [Limit of a Learning Rate Schedule](https://www.tensortonic.com/problems/calculus-lr-schedule-limit?utm_source=github&utm_medium=community&utm_campaign=solutions) | Evaluate the long-run limit of an inverse-time learning-rate schedule from its initial rate and decay constant. |
 | [Implement Cosine Similarity](https://www.tensortonic.com/problems/cosine-similarity?utm_source=github&utm_medium=community&utm_campaign=solutions) | Implement cosine similarity from scratch with NumPy. Covers dot products, Euclidean norms and zero-vector handling, with tests in the browser. |
 | [Compute Covariance Matrix](https://www.tensortonic.com/problems/covariance-matrix?utm_source=github&utm_medium=community&utm_campaign=solutions) | Compute a sample covariance matrix from centered observations, preserving feature-to-feature relationships. |
