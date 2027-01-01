@@ -1,64 +1,63 @@
-## What Is a Tensor?
+# Tensor Factory
 
-A tensor is PyTorch's core data structure: a multi-dimensional array that lives on CPU or GPU and supports automatic differentiation. Conceptually, a scalar is a 0-dimensional tensor, a vector is 1D, a matrix is 2D, and anything beyond is an $n$-dimensional tensor. The word "tensor" in deep learning is borrowed from physics and mathematics, where it denotes an object that transforms in specific ways under coordinate changes, but in PyTorch it simply means "a typed, strided, $n$-dimensional array with optional gradient tracking."
+A **tensor** is an array of numbers. When you create one, you choose how to arrange the numbers, what values to start with, and how to store each value. In PyTorch, these choices determine the tensor's **shape**, **initial contents**, and **data type**.
 
-Every tensor has three fundamental attributes:
+## From a single score to a matrix
 
-- **Shape** (or size): a tuple of integers describing the extent along each axis. A shape of $(3, 4)$ means 3 rows and 4 columns; $(2, 3, 4)$ means 2 "slices" of $3 \times 4$ matrices. Shape is the single most common source of bugs in deep learning code, so developing strong intuition about shapes is essential.
-- **Dtype** (data type): the numeric type of every element. Common dtypes include torch.float32 (default for floats), torch.int64 (default for integers), torch.float16, torch.bfloat16, and torch.bool. Mixed-precision training uses float16 or bfloat16 for speed while keeping a float32 "master copy" of weights.
-- **Device**: either cpu or a CUDA device like cuda:0. Tensors on different devices cannot interact directly; you must explicitly move one to match the other.
+Imagine recording quiz scores for a class. The number of indices you need to locate a score tells you how many dimensions the tensor has.
 
-## Creating Tensors from Python Data
+- A **scalar** holds a single score, such as $8$. It has no axes, so its shape is $()$.
+- A **vector** holds one student's scores across three quizzes. Its shape is $(3,)$, and you need only the quiz number to find a score.
+- A **matrix** holds the scores of two students across three quizzes. Its shape is $(2, 3)$, and you need both the student and the quiz to find a score.
 
-The primary function for converting Python data into a tensor is torch.tensor(data):
+$$
+\begin{bmatrix}
+8 & 6 & 9 \\
+7 & 9 & 5
+\end{bmatrix}
+$$
 
-- It accepts Python lists, tuples, nested lists, NumPy arrays, and scalars
-- Shape is inferred from the nesting structure: a flat list $[1, 2, 3]$ becomes shape $(3{,})$, a list of two 3-element lists $[[1,2,3],[4,5,6]]$ becomes shape $(2, 3)$
-- Dtype is inferred from the input values: all-integer input yields torch.int64, any float yields torch.float32. You can override with the dtype keyword argument
-- The function **always copies** the data. If you want to share memory with a NumPy array (zero-copy), use torch.from_numpy(arr) instead, which creates a tensor that shares the same underlying storage
+Each **axis** describes one direction in the data. Moving down the first column changes the student while keeping the quiz fixed. Moving across the first row changes the quiz while keeping the student fixed.
 
-**Important distinction**: torch.tensor is a function that always copies data. torch.Tensor (capital T) is the class itself; calling torch.Tensor([1,2,3]) also creates a tensor, but it always produces float32 regardless of input type. Prefer the lowercase torch.tensor for clarity and explicit dtype control.
+## Reading a shape
 
-**Worked example:** Given the input $[[1, 2], [3, 4], [5, 6]]$, calling torch.tensor produces a 2D tensor of shape $(3, 2)$ with dtype int64. If the input were $[[1.0, 2], [3, 4], [5, 6]]$, the single float value $1.0$ promotes the entire tensor to float32.
+The **shape** lists the size of each axis in order. Its length tells you the number of dimensions, also called the **rank**. Multiplying the sizes gives the total number of elements.
 
-## Other Creation Functions
+Suppose we collect scores from four classes, each with two students taking three quizzes. We can stack four score sheets like the one above. The three axes now represent class, student, and quiz.
 
-PyTorch provides a family of convenience functions for creating tensors with specific values or patterns:
+$$
+\text{Shape} = (4, 2, 3)
+$$
 
-- torch.zeros(shape) and torch.ones(shape): tensors filled with 0s or 1s. Commonly used to initialize accumulators, masks, or bias vectors
-- torch.zeros_like(t) and torch.ones_like(t): create tensors with the same shape, dtype, and device as an existing tensor $t$. This avoids hardcoding shapes and device placement
-- torch.randn(shape): draws each element independently from $\mathcal{N}(0, 1)$. Used for weight initialization (usually scaled by a factor like $\frac{1}{\sqrt{n}}$), noise injection, and random projections
-- torch.rand(shape): uniform samples from $[0, 1)$
-- torch.arange(start, end, step): evenly spaced integer or float values, similar to Python's range but returning a tensor. Useful for creating positional indices
-- torch.linspace(start, end, steps): exactly steps evenly spaced values between start and end (inclusive). Useful for creating coordinate grids
-- torch.eye(n): the $n \times n$ identity matrix. Often used to create one-hot encodings or initialize weight matrices
+$$
+4 \times 2 \times 3 = 24 \text{ scores}
+$$
 
-Each of these accepts optional dtype and device arguments so you can create tensors directly on GPU without a subsequent .to(device) call.
+An axis of size one still counts. A vector of shape $(3,)$ and a matrix of shape $(1, 3)$ both hold three scores. The matrix keeps a separate axis for the student, even when there is only one.
 
-## Memory Layout and Strides
+## Choosing an initial value
 
-Understanding how tensors are stored in memory helps explain many PyTorch behaviors:
+Often you know the shape before you have any data. A **fill value** is the number placed in every position when the tensor is created.
 
-- Tensor data is stored in a flat, contiguous block of memory
-- The **stride** tuple tells PyTorch how many elements to skip in memory to advance one position along each dimension. For a row-major $(3, 4)$ tensor, strides are $(4, 1)$: moving one row means jumping 4 elements, moving one column means jumping 1 element
-- Many operations (transpose, narrow, slice) create a **view** that shares the same underlying storage but has different shape and stride metadata. No data is copied
-- A requested view may fail when the existing strides are incompatible with the new shape. Calling .contiguous() first produces compatible contiguous storage
+- **Zero** is useful for a running total because adding the first score to zero gives the score itself.
+- **One** is useful for a set of weights because multiplying each score by one leaves it unchanged.
+- **A chosen constant** can mark missing data. If valid scores range from $0$ to $10$, a fill value of $-1$ distinguishes an unrecorded score from a real zero.
 
-## Dtype Conversion and Casting
+Before either student has taken a quiz, the score sheet could look like this.
 
-Type mismatches are a frequent source of runtime errors:
+$$
+\begin{bmatrix}
+-1 & -1 & -1 \\
+-1 & -1 & -1
+\end{bmatrix}
+$$
 
-- Use tensor.float() as shorthand for tensor.to(torch.float32), tensor.long() for torch.int64, tensor.half() for torch.float16
-- Conversion returns the original tensor when its dtype and device already match; otherwise it creates a converted copy
-- Binary operations between tensors of different dtypes trigger automatic promotion: int + float yields float, float32 + float64 yields float64
-- Neural network parameters are float32 by default, so input data must be cast to float32 before passing through a model (a very common mistake with integer-valued features)
+The fill value determines the initial contents. The two rows and three columns come from the shape.
 
-## Gradients and Tensor Creation
+## Why the data type matters
 
-By default, tensors created from Python data have requires_grad=False. To track gradients for optimization:
+The **data type**, or **dtype**, tells PyTorch how to represent each element in memory. Every element in a tensor shares the same dtype.
 
-- Pass requires_grad=True to torch.tensor or call tensor.requires_grad_(True) (in-place)
-- Parameters created via nn.Parameter automatically have requires_grad=True
-- Enable gradient tracking for tensors whose derivatives are needed, including inputs when studying sensitivity. Labels usually do not require gradients
+An integer type can store whole numbers such as $-1$ and $8$. A floating-point type can also store fractional scores such as $8.5$. In **float32**, each element uses 32 bits, or four bytes. The six scores in our matrix therefore occupy $6 \times 4 = 24$ bytes of data.
 
-**Common pitfall:** torch.tensor([1, 2, 3], requires_grad=True) will fail because integer tensors cannot track gradients (gradients are real-valued). You must create a float tensor: torch.tensor([1.0, 2.0, 3.0], requires_grad=True).
+PyTorch can infer an integer dtype from a whole-number fill value. That would work for the initial $-1$ entries, but the first score of $8.5$ would lose its fractional part in an integer tensor. A float32 tensor can hold both the initial marker and the later score without changing shape.
